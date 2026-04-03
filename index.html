@@ -10,7 +10,7 @@
     :root {
       --p1: #4a9eff; --p2: #ff4d6d; --bg: #111118; --surface: #1c1c28;
       --border: #2e2e45; --text: #e8e8f2; --dimtext: #888899;
-      --cell: calc((100vw - 40px) / 8);
+      --cell: min(calc((100vw - 40px) / 8), calc((100dvh - 220px) / 8));
     }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     body {
@@ -118,8 +118,16 @@
     .pc-cell.on.p1 { background: var(--p1); }
     .pc-cell.on.p2 { background: var(--p2); }
 
+    /* TURN SCROLL AREA */
+    .turn-scroll {
+      flex: 1; min-height: 0; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 8px;
+      scrollbar-width: none;
+    }
+    .turn-scroll::-webkit-scrollbar { display: none; }
+
     /* ACTIONS */
-    .actions { display: flex; gap: 8px; padding-bottom: 4px; }
+    .actions { display: flex; gap: 8px; padding-bottom: 4px; flex-shrink: 0; }
     .btn {
       flex: 1; padding: 14px 10px; border: none; border-radius: 12px; font-size: 15px;
       font-weight: 700; cursor: pointer; transition: opacity 0.1s, transform 0.1s; line-height: 1;
@@ -230,16 +238,18 @@
       </div>
     </div>
     <div class="board-wrap"><div class="board" id="board"></div></div>
-    <div class="opp-section">
-      <div class="section-label" id="opp-label">Opponent's Hand</div>
-      <div class="opp-hand" id="opp-hand"></div>
-    </div>
-    <div class="piece-preview-area" id="preview-area">
-      <div class="no-selection">Select a piece from your hand, then tap the board to place it.</div>
-    </div>
-    <div class="hand-section">
-      <div class="section-label" id="hand-label">Your Hand</div>
-      <div class="hand-pieces" id="hand-pieces"></div>
+    <div class="turn-scroll">
+      <div class="opp-section">
+        <div class="section-label" id="opp-label">Opponent's Hand</div>
+        <div class="opp-hand" id="opp-hand"></div>
+      </div>
+      <div class="piece-preview-area" id="preview-area">
+        <div class="no-selection">Select a piece from your hand, then tap the board to place it.</div>
+      </div>
+      <div class="hand-section">
+        <div class="section-label" id="hand-label">Your Hand</div>
+        <div class="hand-pieces" id="hand-pieces"></div>
+      </div>
     </div>
     <div class="actions">
       <button class="btn btn-newhand" onclick="chooseNewHand()">New Hand</button>
