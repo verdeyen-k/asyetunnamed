@@ -10,7 +10,7 @@
     :root {
       --p1: #4a9eff; --p2: #ff4d6d; --bg: #111118; --surface: #1c1c28;
       --border: #2e2e45; --text: #e8e8f2; --dimtext: #888899;
-      --cell: min(calc((100vw - 40px) / 8), calc((100dvh - 220px) / 8));
+      --cell: calc((100vw - 40px) / 8);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     body {
@@ -70,9 +70,10 @@
     .cell.ghost.p2g { background: rgba(255,77,109,0.40); }
 
     /* OPPONENT HAND */
-    .opp-section { display: flex; flex-direction: column; gap: 5px; }
+    .opp-section { display: flex; flex-direction: column; gap: 5px; flex-shrink: 0; }
     .section-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--dimtext); }
-    .opp-hand { display: flex; gap: 6px; flex-wrap: wrap; }
+    .opp-hand { display: flex; gap: 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .opp-hand::-webkit-scrollbar { display: none; }
     .piece-mini {
       display: grid; grid-template-columns: repeat(3,13px); grid-template-rows: repeat(3,13px);
       gap: 1px; padding: 3px; background: var(--surface); border: 1.5px solid var(--border);
@@ -85,7 +86,8 @@
     /* PIECE PREVIEW */
     .piece-preview-area {
       display: flex; align-items: center; gap: 12px; background: var(--surface);
-      border-radius: 10px; padding: 10px 14px; border: 1.5px solid var(--border); min-height: 76px;
+      border-radius: 10px; padding: 8px 14px; border: 1.5px solid var(--border);
+      min-height: 62px; flex-shrink: 0;
     }
     .preview-grid {
       display: grid; grid-template-columns: repeat(3,22px); grid-template-rows: repeat(3,22px);
@@ -104,8 +106,9 @@
     .no-selection { font-size: 13px; color: var(--dimtext); line-height: 1.5; }
 
     /* HAND */
-    .hand-section { display: flex; flex-direction: column; gap: 5px; }
-    .hand-pieces { display: flex; gap: 7px; flex-wrap: wrap; }
+    .hand-section { display: flex; flex-direction: column; gap: 5px; flex-shrink: 0; }
+    .hand-pieces { display: flex; gap: 7px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .hand-pieces::-webkit-scrollbar { display: none; }
     .piece-card {
       display: grid; grid-template-columns: repeat(3,17px); grid-template-rows: repeat(3,17px);
       gap: 1px; padding: 4px; background: var(--surface); border: 2px solid var(--border);
@@ -118,13 +121,14 @@
     .pc-cell.on.p1 { background: var(--p1); }
     .pc-cell.on.p2 { background: var(--p2); }
 
-    /* TURN SCROLL AREA */
-    .turn-scroll {
-      flex: 1; min-height: 0; overflow-y: auto;
-      display: flex; flex-direction: column; gap: 8px;
-      scrollbar-width: none;
+    /* TURN SCREEN BOARD SIZING */
+    #screen-turn { gap: 6px; }
+    #screen-turn .board-wrap { flex: 1; min-height: 0; }
+    #screen-turn .board {
+      height: 100%; width: auto; aspect-ratio: 1 / 1;
+      grid-template-columns: repeat(8, 1fr);
+      grid-template-rows: repeat(8, 1fr);
     }
-    .turn-scroll::-webkit-scrollbar { display: none; }
 
     /* ACTIONS */
     .actions { display: flex; gap: 8px; padding-bottom: 4px; flex-shrink: 0; }
@@ -238,18 +242,16 @@
       </div>
     </div>
     <div class="board-wrap"><div class="board" id="board"></div></div>
-    <div class="turn-scroll">
-      <div class="opp-section">
-        <div class="section-label" id="opp-label">Opponent's Hand</div>
-        <div class="opp-hand" id="opp-hand"></div>
-      </div>
-      <div class="piece-preview-area" id="preview-area">
-        <div class="no-selection">Select a piece from your hand, then tap the board to place it.</div>
-      </div>
-      <div class="hand-section">
-        <div class="section-label" id="hand-label">Your Hand</div>
-        <div class="hand-pieces" id="hand-pieces"></div>
-      </div>
+    <div class="opp-section">
+      <div class="section-label" id="opp-label">Opponent's Hand</div>
+      <div class="opp-hand" id="opp-hand"></div>
+    </div>
+    <div class="piece-preview-area" id="preview-area">
+      <div class="no-selection">Select a piece from your hand, then tap the board to place it.</div>
+    </div>
+    <div class="hand-section">
+      <div class="section-label" id="hand-label">Your Hand</div>
+      <div class="hand-pieces" id="hand-pieces"></div>
     </div>
     <div class="actions">
       <button class="btn btn-newhand" onclick="chooseNewHand()">New Hand</button>
