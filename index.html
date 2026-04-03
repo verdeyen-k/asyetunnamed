@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Asyetunnamed</title>
+  <style>
+    :root {
+      --p1: #4a9eff; --p2: #ff4d6d; --bg: #111118; --surface: #1c1c28;
+      --border: #2e2e45; --text: #e8e8f2; --dimtext: #888899;
+      --cell: calc((100vw - 40px) / 8);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
+      height: 100dvh; overflow: hidden; user-select: none; -webkit-user-select: none;
+    }
+    #app { height: 100%; }
+    .screen { display: none; flex-direction: column; height: 100%; padding: 12px 16px; gap: 8px; overflow: hidden; }
+    .screen.active { display: flex; }
+    .screen-center { justify-content: center; align-items: center; text-align: center; gap: 20px; }
+
+    /* LOBBY */
+    .lobby-title { font-size: 28px; font-weight: 800; letter-spacing: -0.5px; }
+    .lobby-sub { font-size: 13px; color: var(--dimtext); max-width: 280px; line-height: 1.6; }
+    .lobby-divider { color: var(--dimtext); font-size: 13px; }
+    .join-row { display: flex; gap: 8px; width: 100%; max-width: 280px; }
+    .code-input {
+      flex: 1; padding: 14px 12px; background: var(--surface); border: 2px solid var(--border);
+      border-radius: 10px; color: var(--text); font-size: 20px; font-weight: 700;
+      text-align: center; letter-spacing: 0.2em; text-transform: uppercase;
+      outline: none; -webkit-appearance: none;
+    }
+    .code-input:focus { border-color: var(--p2); }
+    .code-input::placeholder { color: var(--border); letter-spacing: 0; font-weight: 400; font-size: 14px; }
+    .error-text { color: var(--p2); font-size: 13px; min-height: 18px; }
+
+    /* WAITING FOR PLAYER */
+    .waiting-code { font-size: 52px; font-weight: 900; letter-spacing: 0.2em; color: var(--p1); }
+    .waiting-label { font-size: 13px; color: var(--dimtext); }
+    .pulse { animation: pulse 1.5s ease-in-out infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.35} }
+
+    /* WAITING FOR OPPONENT MOVE */
+    .waiting-move-title { font-size: 18px; font-weight: 700; }
+    .waiting-dots { font-size: 28px; animation: pulse 1s ease-in-out infinite; letter-spacing: 4px; }
+
+    /* HEADER */
+    .header { display: flex; justify-content: space-between; align-items: center; padding: 4px 0 2px; }
+    .player-block { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 70px; }
+    .player-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--dimtext); }
+    .player-score { font-size: 28px; font-weight: 800; line-height: 1; }
+    .p1c { color: var(--p1); } .p2c { color: var(--p2); }
+    .header-center { text-align: center; }
+    .deck-count { font-size: 11px; color: var(--dimtext); }
+
+    /* BOARD */
+    .board-wrap { display: flex; justify-content: center; }
+    .board {
+      display: grid; grid-template-columns: repeat(8, var(--cell)); grid-template-rows: repeat(8, var(--cell));
+      gap: 2px; background: var(--border); border: 2px solid var(--border); border-radius: 8px;
+      overflow: hidden; touch-action: none;
+    }
+    .cell { background: var(--surface); transition: background 0.08s; cursor: pointer; }
+    .cell.filled { background: #b0b0cc; }
+    .cell.ghost { background: rgba(74,158,255,0.40); }
+    .cell.ghost.p2g { background: rgba(255,77,109,0.40); }
+
+    /* OPPONENT HAND */
+    .opp-section { display: flex; flex-direction: column; gap: 5px; }
+    .section-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--dimtext); }
+    .opp-hand { display: flex; gap: 6px; flex-wrap: wrap; }
+    .piece-mini {
+      display: grid; grid-template-columns: repeat(3,13px); grid-template-rows: repeat(3,13px);
+      gap: 1px; padding: 3px; background: var(--surface); border: 1.5px solid var(--border);
+      border-radius: 4px; opacity: 0.55;
+    }
+    .pm-cell { background: var(--border); border-radius: 1px; }
+    .pm-cell.on.p1 { background: var(--p1); }
+    .pm-cell.on.p2 { background: var(--p2); }
+
+    /* PIECE PREVIEW */
+    .piece-preview-area {
+      display: flex; align-items: center; gap: 12px; background: var(--surface);
+      border-radius: 10px; padding: 10px 14px; border: 1.5px solid var(--border); min-height: 76px;
+    }
+    .preview-grid {
+      display: grid; grid-template-columns: repeat(3,22px); grid-template-rows: repeat(3,22px);
+      gap: 2px; flex-shrink: 0;
+    }
+    .pv-cell { background: var(--border); border-radius: 2px; }
+    .pv-cell.on { background: var(--p1); }
+    .pv-cell.on.p2 { background: var(--p2); }
+    .preview-info { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+    .preview-hint { font-size: 12px; color: var(--dimtext); line-height: 1.4; }
+    .rotate-btn {
+      background: var(--border); color: var(--text); border: none; border-radius: 7px;
+      padding: 8px 14px; font-size: 13px; cursor: pointer; font-weight: 600;
+    }
+    .rotate-btn:active { opacity: 0.6; }
+    .no-selection { font-size: 13px; color: var(--dimtext); line-height: 1.5; }
+
+    /* HAND */
+    .hand-section { display: flex; flex-direction: column; gap: 5px; }
+    .hand-pieces { display: flex; gap: 7px; flex-wrap: wrap; }
+    .piece-card {
+      display: grid; grid-template-columns: repeat(3,17px); grid-template-rows: repeat(3,17px);
+      gap: 1px; padding: 4px; background: var(--surface); border: 2px solid var(--border);
+      border-radius: 6px; cursor: pointer; transition: border-color 0.1s, transform 0.1s;
+    }
+    .piece-card:active { transform: scale(0.93); }
+    .piece-card.selected { border-color: var(--p1); }
+    .piece-card.selected.p2sel { border-color: var(--p2); }
+    .pc-cell { background: var(--border); border-radius: 1px; }
+    .pc-cell.on.p1 { background: var(--p1); }
+    .pc-cell.on.p2 { background: var(--p2); }
+
+    /* ACTIONS */
+    .actions { display: flex; gap: 8px; padding-bottom: 4px; }
+    .btn {
+      flex: 1; padding: 14px 10px; border: none; border-radius: 12px; font-size: 15px;
+      font-weight: 700; cursor: pointer; transition: opacity 0.1s, transform 0.1s; line-height: 1;
+    }
+    .btn:active { transform: scale(0.97); opacity: 0.75; }
+    .btn:disabled { opacity: 0.28; pointer-events: none; }
+    .btn-submit { background: var(--p1); color: #fff; }
+    .btn-submit.p2s { background: var(--p2); }
+    .btn-newhand { background: var(--border); color: var(--text); flex: 0.6; }
+
+    /* REVEAL */
+    .reveal-header { font-size: 16px; font-weight: 700; text-align: center; padding: 4px 0; }
+    .reveal-moves { display: flex; gap: 8px; }
+    .reveal-card {
+      flex: 1; background: var(--surface); border-radius: 10px; padding: 10px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .reveal-card-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+    .reveal-piece-grid { display: grid; grid-template-columns: repeat(3,20px); grid-template-rows: repeat(3,20px); gap: 2px; }
+    .rp-cell { background: var(--border); border-radius: 2px; }
+    .rp-cell.on.p1 { background: var(--p1); }
+    .rp-cell.on.p2 { background: var(--p2); }
+    .reveal-action-text { font-size: 13px; color: var(--dimtext); }
+    .reveal-boards { display: flex; gap: 10px; justify-content: center; }
+    .reveal-board-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .reveal-board-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--dimtext); }
+    .board-sm {
+      --csm: calc((50vw - 28px) / 8);
+      display: grid; grid-template-columns: repeat(8,var(--csm)); grid-template-rows: repeat(8,var(--csm));
+      gap: 1px; background: var(--border); border: 1.5px solid var(--border); border-radius: 6px; overflow: hidden;
+    }
+    .csm { background: var(--surface); }
+    .csm.filled { background: #b0b0cc; }
+    .csm.p1-flash { background: rgba(74,158,255,0.55); }
+    .csm.p2-flash { background: rgba(255,77,109,0.55); }
+    .csm.cancel-flash { background: rgba(255,200,50,0.55); }
+    .csm.cleared-row { background: rgba(74,158,255,0.25); }
+    .csm.cleared-col { background: rgba(255,77,109,0.25); }
+    .reveal-scoring {
+      background: var(--surface); border-radius: 10px; padding: 10px 14px;
+      font-size: 13px; display: flex; flex-direction: column; gap: 4px;
+    }
+    .reveal-scoring-row { display: flex; justify-content: space-between; align-items: center; }
+    .reveal-no-score { color: var(--dimtext); }
+
+    /* GAME OVER */
+    .go-title { font-size: 34px; font-weight: 800; }
+    .go-subtitle { font-size: 16px; color: var(--dimtext); }
+    .go-scores {
+      background: var(--surface); border-radius: 12px; padding: 16px 24px;
+      display: flex; gap: 32px; align-items: center;
+    }
+    .go-score-block { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .go-score-label { font-size: 12px; color: var(--dimtext); font-weight: 600; }
+    .go-score-val { font-size: 36px; font-weight: 800; }
+
+    /* SHARED BUTTON */
+    .btn-big {
+      padding: 16px 40px; background: var(--p1); color: #fff; border: none;
+      border-radius: 14px; font-size: 17px; font-weight: 700; cursor: pointer;
+      transition: opacity 0.1s; width: 100%; max-width: 280px;
+    }
+    .btn-big:active { opacity: 0.75; }
+    .btn-big.p2 { background: var(--p2); }
+    .btn-big.secondary { background: var(--border); color: var(--text); }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- LOBBY -->
+  <div id="screen-lobby" class="screen screen-center active">
+    <div class="lobby-title">Asyetunnamed</div>
+    <div class="lobby-sub">A two-player strategy game of rows, columns, and timing.</div>
+    <button class="btn-big" onclick="createGame()">Create New Game</button>
+    <div style="color:var(--dimtext);font-size:13px;">— or join a game —</div>
+    <div class="join-row">
+      <input class="code-input" id="join-input" maxlength="4" placeholder="CODE"
+             autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+      <button class="btn-big p2" style="flex:0;padding:14px 20px;" onclick="joinGame()">Join</button>
+    </div>
+    <div class="error-text" id="lobby-error"></div>
+  </div>
+
+  <!-- WAITING FOR P2 -->
+  <div id="screen-waiting-player" class="screen screen-center">
+    <div class="waiting-label">Share this code with your opponent</div>
+    <div class="waiting-code" id="display-code">----</div>
+    <div class="waiting-label pulse">Waiting for opponent to join…</div>
+    <button class="btn-big secondary" style="margin-top:12px" onclick="cancelGame()">Cancel</button>
+  </div>
+
+  <!-- PLAYER TURN -->
+  <div id="screen-turn" class="screen">
+    <div class="header">
+      <div class="player-block">
+        <div class="player-label p1c" id="header-p1-label">Player 1</div>
+        <div class="player-score p1c" id="score-p1">0</div>
+        <div style="font-size:10px;color:var(--dimtext)">rows</div>
+      </div>
+      <div class="header-center">
+        <div class="deck-count" id="deck-count"></div>
+      </div>
+      <div class="player-block">
+        <div class="player-label p2c" id="header-p2-label">Player 2</div>
+        <div class="player-score p2c" id="score-p2">0</div>
+        <div style="font-size:10px;color:var(--dimtext)">cols</div>
+      </div>
+    </div>
+    <div class="board-wrap"><div class="board" id="board"></div></div>
+    <div class="opp-section">
+      <div class="section-label" id="opp-label">Opponent's Hand</div>
+      <div class="opp-hand" id="opp-hand"></div>
+    </div>
+    <div class="piece-preview-area" id="preview-area">
+      <div class="no-selection">Select a piece from your hand, then tap the board to place it.</div>
+    </div>
+    <div class="hand-section">
+      <div class="section-label" id="hand-label">Your Hand</div>
+      <div class="hand-pieces" id="hand-pieces"></div>
+    </div>
+    <div class="actions">
+      <button class="btn btn-newhand" onclick="chooseNewHand()">New Hand</button>
+      <button class="btn btn-submit" id="btn-submit" disabled onclick="submitTurn()">Submit Turn</button>
+    </div>
+  </div>
+
+  <!-- WAITING FOR OPPONENT MOVE -->
+  <div id="screen-waiting-move" class="screen screen-center">
+    <div class="waiting-move-title">Move submitted.</div>
+    <div class="waiting-dots">• • •</div>
+    <div class="waiting-label pulse">Waiting for your opponent…</div>
+    <div style="margin-top:16px;opacity:0.35;pointer-events:none;">
+      <div class="board-wrap"><div class="board" id="board-waiting"></div></div>
+    </div>
+  </div>
+
+  <!-- REVEAL -->
+  <div id="screen-reveal" class="screen">
+    <div class="reveal-header">Turn Result</div>
+    <div class="reveal-moves">
+      <div class="reveal-card">
+        <div class="reveal-card-title p1c" id="reveal-p1-title">Player 1</div>
+        <div id="reveal-p1"></div>
+      </div>
+      <div class="reveal-card">
+        <div class="reveal-card-title p2c" id="reveal-p2-title">Player 2</div>
+        <div id="reveal-p2"></div>
+      </div>
+    </div>
+    <div class="reveal-boards">
+      <div class="reveal-board-wrap">
+        <div class="reveal-board-label">After</div>
+        <div class="board-sm" id="reveal-board-after"></div>
+      </div>
+      <div class="reveal-board-wrap">
+        <div class="reveal-board-label">Before</div>
+        <div class="board-sm" id="reveal-board-before"></div>
+      </div>
+    </div>
+    <div class="reveal-scoring" id="reveal-scoring"></div>
+    <button class="btn-big" onclick="continueToNextTurn()" style="margin-top:auto">Continue →</button>
+  </div>
+
+  <!-- GAME OVER -->
+  <div id="screen-gameover" class="screen screen-center">
+    <div class="go-title" id="go-title"></div>
+    <div class="go-subtitle" id="go-subtitle"></div>
+    <div class="go-scores">
+      <div class="go-score-block">
+        <div class="go-score-label p1c">Player 1</div>
+        <div class="go-score-val p1c" id="go-score-p1">0</div>
+        <div style="font-size:11px;color:var(--dimtext)">rows</div>
+      </div>
+      <div style="color:var(--dimtext);font-size:20px;">vs</div>
+      <div class="go-score-block">
+        <div class="go-score-label p2c">Player 2</div>
+        <div class="go-score-val p2c" id="go-score-p2">0</div>
+        <div style="font-size:11px;color:var(--dimtext)">cols</div>
+      </div>
+    </div>
+    <button class="btn-big" onclick="returnToLobby()">Play Again</button>
+  </div>
+
+</div>
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js';
+import { getDatabase, ref, set, get, update, onValue, runTransaction }
+  from 'https://www.gstatic.com/firebasejs/12.11.0/firebase-database.js';
+
+// ── FIREBASE ──────────────────────────────────────────────
+const firebaseConfig = {
+  apiKey: "AIzaSyAsJboNGVuESMhkivllUD0o8MUB5LUCMRQ",
+  authDomain: "kvgames.firebaseapp.com",
+  databaseURL: "https://kvgames-default-rtdb.firebaseio.com",
+  projectId: "kvgames",
+  storageBucket: "kvgames.firebasestorage.app",
+  messagingSenderId: "463308384695",
+  appId: "1:463308384695:web:5d57623ebd52101ad26032"
+};
+const fbApp = initializeApp(firebaseConfig);
+const db = getDatabase(fbApp);
+
+// ── PIECE GENERATION ──────────────────────────────────────
+function countBits(n) { let c = 0; while (n) { c += n & 1; n >>= 1; } return c; }
+const ALL_PIECES = (() => {
+  const p = [];
+  for (let m = 0; m < 512; m++)
+    if (countBits(m) === 5)
+      p.push(Array.from({length: 9}, (_, i) => (m >> i) & 1));
+  return p;
+})();
+function rotateCW(p) {
+  const r = new Array(9);
+  for (let row = 0; row < 3; row++)
+    for (let col = 0; col < 3; col++)
+      r[row*3+col] = p[(2-col)*3+row];
+  return r;
+}
+function getPiece(idx, rot) {
+  let p = [...ALL_PIECES[idx]];
+  for (let i = 0; i < (rot % 4); i++) p = rotateCW(p);
+  return p;
+}
+function shuffle(a) {
+  const arr = [...a];
+  for (let i = arr.length-1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i+1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+// ── HELPERS ───────────────────────────────────────────────
+// Firebase may return arrays as {0:x, 1:y, ...} objects — normalize to arrays
+function toArr(val, fallbackLen) {
+  if (val === null || val === undefined)
+    return fallbackLen ? Array(fallbackLen).fill(0) : [];
+  if (Array.isArray(val)) return val.map(v => (typeof v === 'number' ? v : Number(v)));
+  if (typeof val === 'object') {
+    const keys = Object.keys(val).map(Number).filter(k => !isNaN(k));
+    if (!keys.length) return fallbackLen ? Array(fallbackLen).fill(0) : [];
+    const max = Math.max(...keys);
+    const arr = Array(max + 1).fill(0);
+    keys.forEach(k => { arr[k] = Number(val[k]); });
+    return arr;
+  }
+  return fallbackLen ? Array(fallbackLen).fill(0) : [];
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function generateGameId() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return Array.from({length: 4}, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+}
+
+// ── GAME STATE ────────────────────────────────────────────
+let gameId = null;
+let localPlayer = null; // 'p1' | 'p2'
+let G = {};
+let unsubscribe = null;
+let UI = { selIdx: null, rotation: 0, placeRow: null, placeCol: null, newHand: false };
+
+function resetUI() {
+  UI = { selIdx: null, rotation: 0, placeRow: null, placeCol: null, newHand: false };
+}
+
+function myHand()  { return (G.hands?.[localPlayer] || []).filter(v => v !== -1); }
+function oppHand() {
+  const opp = localPlayer === 'p1' ? 'p2' : 'p1';
+  return (G.hands?.[opp] || []).filter(v => v !== -1);
+}
+function myColor()  { return localPlayer === 'p1' ? 'p1' : 'p2'; }
+function oppColor() { return localPlayer === 'p1' ? 'p2' : 'p1'; }
+function canSubmit() {
+  if (UI.newHand) return true;
+  return UI.selIdx !== null && UI.placeRow !== null && UI.placeCol !== null;
+}
+function centerToTopLeft(r, c) {
+  return [Math.min(Math.max(r-1, 0), 5), Math.min(Math.max(c-1, 0), 5)];
+}
+
+// ── LOBBY ─────────────────────────────────────────────────
+window.createGame = async function() {
+  const deck = shuffle(Array.from({length: 126}, (_, i) => i));
+  const h1 = deck.slice(0, 6);
+  const h2 = deck.slice(6, 12);
+  const board = Array(64).fill(0);
+  board[27] = board[28] = board[35] = board[36] = 1;
+
+  gameId = generateGameId();
+  localPlayer = 'p1';
+
+  await set(ref(db, `games/${gameId}`), {
+    board, deck, deckPos: 12,
+    hands: { p1: h1, p2: h2 },
+    scores: { p1: 0, p2: 0 },
+    phase: 'waiting',
+    moves: { p1: null, p2: null },
+    lastInfo: null,
+    winner: null,
+    resolving: null,
+  });
+
+  document.getElementById('display-code').textContent = gameId;
+  showScreen('screen-waiting-player');
+  startListening();
+};
+
+window.joinGame = async function() {
+  const code = document.getElementById('join-input').value.toUpperCase().trim();
+  const errEl = document.getElementById('lobby-error');
+  errEl.textContent = '';
+
+  if (code.length !== 4) { errEl.textContent = 'Enter a 4-letter code.'; return; }
+
+  const snap = await get(ref(db, `games/${code}`));
+  if (!snap.exists()) { errEl.textContent = 'Game not found.'; return; }
+
+  const state = snap.val();
+  if (state.phase !== 'waiting') { errEl.textContent = 'Game already in progress or full.'; return; }
+
+  gameId = code;
+  localPlayer = 'p2';
+  await update(ref(db, `games/${gameId}`), { phase: 'active' });
+  startListening();
+};
+
+window.cancelGame = async function() {
+  if (gameId) await set(ref(db, `games/${gameId}`), null);
+  stopListening();
+  gameId = null; localPlayer = null;
+  showScreen('screen-lobby');
+};
+
+window.returnToLobby = function() {
+  stopListening();
+  gameId = null; localPlayer = null;
+  resetUI();
+  showScreen('screen-lobby');
+};
+
+// ── FIREBASE LISTENER ─────────────────────────────────────
+function startListening() {
+  stopListening();
+  unsubscribe = onValue(ref(db, `games/${gameId}`), snap => {
+    if (!snap.exists()) return;
+    const raw = snap.val();
+    G = {
+      board:   toArr(raw.board, 64),
+      deck:    toArr(raw.deck),
+      deckPos: raw.deckPos || 0,
+      hands: {
+        p1: toArr(raw.hands?.p1),
+        p2: toArr(raw.hands?.p2),
+      },
+      scores:   { p1: raw.scores?.p1 || 0, p2: raw.scores?.p2 || 0 },
+      phase:    raw.phase,
+      moves:    raw.moves || { p1: null, p2: null },
+      lastInfo: raw.lastInfo || null,
+      winner:   raw.winner || null,
+    };
+    onStateChange();
+  });
+}
+
+function stopListening() {
+  if (unsubscribe) { unsubscribe(); unsubscribe = null; }
+}
+
+function onStateChange() {
+  switch (G.phase) {
+    case 'waiting':
+      if (localPlayer === 'p1') showScreen('screen-waiting-player');
+      break;
+    case 'active': {
+      const myMove = G.moves?.[localPlayer];
+      if (myMove) {
+        renderWaitingBoard();
+        showScreen('screen-waiting-move');
+      } else {
+        resetUI();
+        render();
+        showScreen('screen-turn');
+      }
+      break;
+    }
+    case 'revealing':
+      renderReveal();
+      showScreen('screen-reveal');
+      break;
+    case 'game_over':
+      renderGameOver();
+      showScreen('screen-gameover');
+      break;
+  }
+}
+
+// ── MOVE SUBMISSION ───────────────────────────────────────
+window.submitTurn = async function() {
+  if (!canSubmit()) return;
+  const move = UI.newHand
+    ? { type: 'new_hand' }
+    : { type: 'place', handIdx: UI.selIdx, rotation: UI.rotation, row: UI.placeRow, col: UI.placeCol };
+
+  await update(ref(db, `games/${gameId}/moves`), { [localPlayer]: move });
+  renderWaitingBoard();
+  showScreen('screen-waiting-move');
+  await tryResolve();
+};
+
+async function tryResolve() {
+  // Only resolve if both moves are present
+  const movesSnap = await get(ref(db, `games/${gameId}/moves`));
+  const moves = movesSnap.val();
+  if (!moves?.p1 || !moves?.p2) return;
+
+  // Claim resolver via transaction
+  const result = await runTransaction(ref(db, `games/${gameId}/resolving`), current => {
+    if (current) return undefined; // someone else has it
+    return true;
+  });
+  if (!result.committed) return;
+
+  // Read fresh full state
+  const snap = await get(ref(db, `games/${gameId}`));
+  const raw = snap.val();
+  if (!raw.moves?.p1 || !raw.moves?.p2) {
+    await set(ref(db, `games/${gameId}/resolving`), null);
+    return;
+  }
+
+  const state = {
+    board:   toArr(raw.board, 64),
+    deck:    toArr(raw.deck),
+    deckPos: raw.deckPos || 0,
+    hands:   { p1: toArr(raw.hands?.p1), p2: toArr(raw.hands?.p2) },
+    scores:  { p1: raw.scores?.p1 || 0, p2: raw.scores?.p2 || 0 },
+    moves:   raw.moves,
+  };
+
+  const res = computeResolution(state);
+
+  // -1 sentinel for empty hands (Firebase drops empty arrays)
+  const h1 = res.hands.p1.length > 0 ? res.hands.p1 : [-1];
+  const h2 = res.hands.p2.length > 0 ? res.hands.p2 : [-1];
+
+  await update(ref(db, `games/${gameId}`), {
+    board:        res.board,
+    deckPos:      res.deckPos,
+    'hands/p1':   h1,
+    'hands/p2':   h2,
+    'scores/p1':  res.scores.p1,
+    'scores/p2':  res.scores.p2,
+    'moves/p1':   null,
+    'moves/p2':   null,
+    lastInfo:     res.info,
+    phase:        res.phase,
+    winner:       res.winner || null,
+    resolving:    null,
+  });
+}
+
+// ── RESOLUTION LOGIC ─────────────────────────────────────
+function computeResolution(state) {
+  const board   = [...state.board];
+  const deck    = state.deck;
+  let deckPos   = state.deckPos;
+  const hands   = { p1: [...state.hands.p1], p2: [...state.hands.p2] };
+  const scores  = { ...state.scores };
+  const moves   = state.moves;
+
+  const info = {
+    p1Move: moves.p1, p2Move: moves.p2,
+    p1Piece: null, p2Piece: null,
+    p1Cells: [], p2Cells: [],
+    cancelled: [], clearedTiles: [],
+    completedRows: [], completedCols: [],
+    boardBefore: [...board],
+    scored: { p1: 0, p2: 0 },
+  };
+
+  const changes = [Array(64).fill(0), Array(64).fill(0)];
+  const pks = ['p1', 'p2'];
+
+  for (let p = 0; p < 2; p++) {
+    const mv = moves[pks[p]];
+    if (!mv || mv.type !== 'place') continue;
+    const realHand = hands[pks[p]].filter(v => v !== -1);
+    if (mv.handIdx >= realHand.length) continue;
+    const piece = getPiece(realHand[mv.handIdx], mv.rotation || 0);
+    if (p === 0) info.p1Piece = piece; else info.p2Piece = piece;
+    for (let pr = 0; pr < 3; pr++) {
+      for (let pc = 0; pc < 3; pc++) {
+        if (piece[pr*3+pc]) {
+          const bi = (mv.row + pr)*8 + (mv.col + pc);
+          changes[p][bi] = 1;
+          if (p === 0) info.p1Cells.push(bi); else info.p2Cells.push(bi);
+        }
+      }
+    }
+  }
+
+  // True XOR: single player targeting any tile toggles it; both = no change
+  for (let i = 0; i < 64; i++) {
+    const a = changes[0][i], b = changes[1][i];
+    if (a && b) {
+      info.cancelled.push(i);
+    } else if (a || b) {
+      board[i] ^= 1;
+      if (board[i] === 0) info.clearedTiles.push(i);
+    }
+  }
+
+  // Score completed rows (p1) and columns (p2)
+  for (let r = 0; r < 8; r++) {
+    if (Array.from({length:8}, (_, c) => board[r*8+c]).every(v => v)) {
+      info.completedRows.push(r); scores.p1++; info.scored.p1++;
+    }
+  }
+  for (let c = 0; c < 8; c++) {
+    if (Array.from({length:8}, (_, r) => board[r*8+c]).every(v => v)) {
+      info.completedCols.push(c); scores.p2++; info.scored.p2++;
+    }
+  }
+  info.completedRows.forEach(r => { for (let c = 0; c < 8; c++) board[r*8+c] = 0; });
+  info.completedCols.forEach(c => { for (let r = 0; r < 8; r++) board[r*8+c] = 0; });
+
+  // Update hands
+  function drawCards(n) {
+    const cards = [];
+    while (cards.length < n && deckPos < deck.length) cards.push(deck[deckPos++]);
+    return cards;
+  }
+  for (let p = 0; p < 2; p++) {
+    const pk = pks[p];
+    const mv = moves[pk];
+    if (!mv) continue;
+    hands[pk] = hands[pk].filter(v => v !== -1);
+    if (mv.type === 'place') {
+      hands[pk].splice(mv.handIdx, 1);
+      if (hands[pk].length === 0) hands[pk] = drawCards(6);
+    } else if (mv.type === 'new_hand') {
+      hands[pk] = drawCards(6);
+    }
+  }
+
+  // Win check
+  let phase = 'revealing', winner = null;
+  if (scores.p1 >= 10 || scores.p2 >= 10) {
+    phase = 'game_over';
+    winner = (scores.p1 >= 10 && scores.p2 >= 10) ? 'tie' : scores.p1 >= 10 ? 'p1' : 'p2';
+  } else if (deckPos >= deck.length && hands.p1.length === 0 && hands.p2.length === 0) {
+    phase = 'game_over';
+    winner = scores.p1 > scores.p2 ? 'p1' : scores.p2 > scores.p1 ? 'p2' : 'tie';
+  }
+
+  return { board, deckPos, hands, scores, info, phase, winner };
+}
+
+window.continueToNextTurn = async function() {
+  await update(ref(db, `games/${gameId}`), { phase: 'active' });
+};
+
+// ── RENDER ────────────────────────────────────────────────
+function render() {
+  const hand = myHand();
+  const opp  = oppHand();
+  const mc   = myColor();
+  const oc   = oppColor();
+
+  document.getElementById('score-p1').textContent = G.scores?.p1 || 0;
+  document.getElementById('score-p2').textContent = G.scores?.p2 || 0;
+  document.getElementById('deck-count').textContent =
+    `${(G.deck?.length || 126) - (G.deckPos || 0)} left`;
+
+  document.getElementById('header-p1-label').innerHTML =
+    `Player 1${localPlayer === 'p1' ? ' <span style="font-size:9px">(you)</span>' : ''}`;
+  document.getElementById('header-p2-label').innerHTML =
+    `Player 2${localPlayer === 'p2' ? ' <span style="font-size:9px">(you)</span>' : ''}`;
+
+  renderMainBoard();
+
+  document.getElementById('opp-label').textContent = `Opponent's Hand (${opp.length})`;
+  document.getElementById('opp-hand').innerHTML = opp.map(pi => makeMiniHTML(pi, 0, oc)).join('');
+
+  renderPreview();
+
+  document.getElementById('hand-label').textContent = `Your Hand (${hand.length})`;
+  const handEl = document.getElementById('hand-pieces');
+  handEl.innerHTML = hand.map((pi, i) => {
+    const sel = UI.selIdx === i ? `selected ${mc === 'p2' ? 'p2sel' : ''}` : '';
+    const rot = UI.selIdx === i ? UI.rotation : 0;
+    return makePieceCardHTML(pi, rot, sel, mc);
+  }).join('');
+  handEl.querySelectorAll('.piece-card').forEach((el, i) => {
+    el.addEventListener('click', () => selectPiece(i));
+  });
+
+  const btn = document.getElementById('btn-submit');
+  btn.disabled = !canSubmit();
+  btn.className = `btn btn-submit${mc === 'p2' ? ' p2s' : ''}`;
+}
+
+function renderMainBoard() {
+  const el = document.getElementById('board');
+  const hand = myHand();
+  const mc = myColor();
+  let ghostCells = new Set();
+  if (UI.selIdx !== null && UI.placeRow !== null && !UI.newHand && UI.selIdx < hand.length) {
+    const piece = getPiece(hand[UI.selIdx], UI.rotation);
+    for (let pr = 0; pr < 3; pr++)
+      for (let pc = 0; pc < 3; pc++)
+        if (piece[pr*3+pc]) ghostCells.add((UI.placeRow+pr)*8+(UI.placeCol+pc));
+  }
+  let html = '';
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const i = r*8+c;
+      let cls = 'cell';
+      if (ghostCells.has(i)) cls += mc === 'p1' ? ' ghost' : ' ghost p2g';
+      else if (G.board[i]) cls += ' filled';
+      html += `<div class="${cls}" data-r="${r}" data-c="${c}"></div>`;
+    }
+  }
+  el.innerHTML = html;
+  el.querySelectorAll('.cell').forEach(cell => {
+    cell.addEventListener('click', () => handleBoardTap(+cell.dataset.r, +cell.dataset.c));
+  });
+}
+
+function renderWaitingBoard() {
+  const el = document.getElementById('board-waiting');
+  if (!el || !G.board) return;
+  el.innerHTML = G.board.map(v =>
+    `<div class="cell${v ? ' filled' : ''}"></div>`
+  ).join('');
+}
+
+function renderPreview() {
+  const mc = myColor();
+  const hand = myHand();
+  const area = document.getElementById('preview-area');
+
+  if (UI.newHand) {
+    area.innerHTML = `<div style="flex:1;text-align:center">
+      <div style="font-size:13px;color:var(--dimtext);margin-bottom:6px">Action selected:</div>
+      <div style="font-size:15px;font-weight:700">Get New Hand</div>
+      <div style="font-size:12px;color:var(--dimtext);margin-top:4px">
+        Your ${hand.length} remaining piece${hand.length !== 1 ? 's' : ''} will be discarded.
+      </div></div>`;
+    return;
+  }
+  if (UI.selIdx === null || UI.selIdx >= hand.length) {
+    area.innerHTML = `<div class="no-selection">Select a piece from your hand below, then tap the board to place it.</div>`;
+    return;
+  }
+  const piece = getPiece(hand[UI.selIdx], UI.rotation);
+  const cc = mc === 'p2' ? ' p2' : '';
+  const cells = piece.map(v => `<div class="pv-cell${v ? ' on' + cc : ''}"></div>`).join('');
+  const placed = UI.placeRow !== null
+    ? `R${UI.placeRow+1}–${UI.placeRow+3}, C${UI.placeCol+1}–${UI.placeCol+3}`
+    : 'Tap board to place';
+  area.innerHTML = `
+    <div class="preview-grid">${cells}</div>
+    <div class="preview-info">
+      <div class="preview-hint">${placed}</div>
+      <button class="rotate-btn" id="rotate-btn">↻ Rotate</button>
+    </div>`;
+  document.getElementById('rotate-btn').addEventListener('click', rotatePiece);
+}
+
+function makeMiniHTML(idx, rot, colorClass) {
+  const piece = getPiece(idx, rot);
+  const cells = piece.map(v => `<div class="pm-cell${v ? ' on ' + colorClass : ''}"></div>`).join('');
+  return `<div class="piece-mini">${cells}</div>`;
+}
+
+function makePieceCardHTML(idx, rot, extraClass, mc) {
+  const piece = getPiece(idx, rot);
+  const cells = piece.map(v => `<div class="pc-cell${v ? ' on ' + mc : ''}"></div>`).join('');
+  return `<div class="piece-card ${extraClass}">${cells}</div>`;
+}
+
+// ── EVENT HANDLERS ────────────────────────────────────────
+function selectPiece(idx) {
+  if (UI.newHand) UI.newHand = false;
+  if (UI.selIdx === idx) return;
+  UI.selIdx = idx; UI.rotation = 0; UI.placeRow = null; UI.placeCol = null;
+  render();
+}
+
+function rotatePiece() {
+  if (UI.selIdx === null) return;
+  UI.rotation = (UI.rotation + 1) % 4;
+  render();
+}
+
+function handleBoardTap(row, col) {
+  if (UI.selIdx === null || UI.newHand) return;
+  const [tr, tc] = centerToTopLeft(row, col);
+  UI.placeRow = tr; UI.placeCol = tc;
+  render();
+}
+
+window.chooseNewHand = function() {
+  UI.newHand = true; UI.selIdx = null; UI.placeRow = null; UI.placeCol = null;
+  render();
+};
+
+// ── REVEAL ────────────────────────────────────────────────
+function renderReveal() {
+  if (!G.lastInfo) return;
+  const li = G.lastInfo;
+
+  const info = {
+    p1Move:       li.p1Move,
+    p2Move:       li.p2Move,
+    p1Piece:      li.p1Piece ? toArr(li.p1Piece) : null,
+    p2Piece:      li.p2Piece ? toArr(li.p2Piece) : null,
+    p1Cells:      toArr(li.p1Cells),
+    p2Cells:      toArr(li.p2Cells),
+    cancelled:    toArr(li.cancelled),
+    clearedTiles: toArr(li.clearedTiles),
+    completedRows:toArr(li.completedRows),
+    completedCols:toArr(li.completedCols),
+    boardBefore:  toArr(li.boardBefore, 64),
+    scored:       li.scored || { p1: 0, p2: 0 },
+  };
+
+  document.getElementById('reveal-p1-title').textContent =
+    `Player 1${localPlayer === 'p1' ? ' (you)' : ''}`;
+  document.getElementById('reveal-p2-title').textContent =
+    `Player 2${localPlayer === 'p2' ? ' (you)' : ''}`;
+
+  const p1El = document.getElementById('reveal-p1');
+  if (!info.p1Move || info.p1Move.type === 'new_hand') {
+    p1El.innerHTML = `<div class="reveal-action-text">Got a new hand</div>`;
+  } else {
+    const mv = info.p1Move;
+    const cells = (info.p1Piece || []).map(v =>
+      `<div class="rp-cell${v ? ' on p1' : ''}"></div>`).join('');
+    p1El.innerHTML = `<div class="reveal-piece-grid">${cells}</div>
+      <div class="reveal-action-text" style="margin-top:4px">
+        R${mv.row+1}–${mv.row+3}, C${mv.col+1}–${mv.col+3}</div>`;
+  }
+
+  const p2El = document.getElementById('reveal-p2');
+  if (!info.p2Move || info.p2Move.type === 'new_hand') {
+    p2El.innerHTML = `<div class="reveal-action-text">Got a new hand</div>`;
+  } else {
+    const mv = info.p2Move;
+    const cells = (info.p2Piece || []).map(v =>
+      `<div class="rp-cell${v ? ' on p2' : ''}"></div>`).join('');
+    p2El.innerHTML = `<div class="reveal-piece-grid">${cells}</div>
+      <div class="reveal-action-text" style="margin-top:4px">
+        R${mv.row+1}–${mv.row+3}, C${mv.col+1}–${mv.col+3}</div>`;
+  }
+
+  const p1Set      = new Set(info.p1Cells);
+  const p2Set      = new Set(info.p2Cells);
+  const cancelSet  = new Set(info.cancelled);
+  const clearedRow = new Set();
+  const clearedCol = new Set();
+  info.completedRows.forEach(r => { for (let c = 0; c < 8; c++) clearedRow.add(r*8+c); });
+  info.completedCols.forEach(c => { for (let r = 0; r < 8; r++) clearedCol.add(r*8+c); });
+
+  let afterHTML = '', beforeHTML = '';
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const i = r*8+c;
+
+      // After board = current G.board with cleared row/col highlights
+      let acls = 'csm';
+      if (clearedRow.has(i))       acls += ' cleared-row';
+      else if (clearedCol.has(i))  acls += ' cleared-col';
+      else if (G.board[i])         acls += ' filled';
+      afterHTML += `<div class="${acls}"></div>`;
+
+      // Before board = boardBefore with piece overlays and cancellations
+      let bcls = 'csm';
+      if (cancelSet.has(i))              bcls += ' cancel-flash';
+      else if (p1Set.has(i))             bcls += ' p1-flash';
+      else if (p2Set.has(i))             bcls += ' p2-flash';
+      else if (info.boardBefore[i])      bcls += ' filled';
+      beforeHTML += `<div class="${bcls}"></div>`;
+    }
+  }
+  document.getElementById('reveal-board-after').innerHTML  = afterHTML;
+  document.getElementById('reveal-board-before').innerHTML = beforeHTML;
+
+  const scored = info.scored;
+  let shtml = '';
+  if (!info.cancelled.length && !scored.p1 && !scored.p2) {
+    shtml = `<span class="reveal-no-score">No rows or columns completed this turn.</span>`;
+  } else {
+    if (info.cancelled.length)
+      shtml += `<div class="reveal-scoring-row">
+        <span>⚡ ${info.cancelled.length} tile${info.cancelled.length > 1 ? 's' : ''} cancelled</span>
+      </div>`;
+    if (scored.p1)
+      shtml += `<div class="reveal-scoring-row">
+        <span class="p1c">▶ P1 +${scored.p1} row${scored.p1 > 1 ? 's' : ''}</span>
+        <span class="p1c">${G.scores.p1 - scored.p1} → ${G.scores.p1}</span>
+      </div>`;
+    if (scored.p2)
+      shtml += `<div class="reveal-scoring-row">
+        <span class="p2c">▶ P2 +${scored.p2} col${scored.p2 > 1 ? 's' : ''}</span>
+        <span class="p2c">${G.scores.p2 - scored.p2} → ${G.scores.p2}</span>
+      </div>`;
+  }
+  document.getElementById('reveal-scoring').innerHTML = shtml;
+}
+
+// ── GAME OVER ─────────────────────────────────────────────
+function renderGameOver() {
+  const w = G.winner;
+  const title = document.getElementById('go-title');
+  const sub   = document.getElementById('go-subtitle');
+  if (w === 'tie') {
+    title.textContent = "It's a Tie!";
+    title.style.color = 'var(--text)';
+    sub.textContent = 'Both players reached 10 simultaneously.';
+  } else if (w === 'p1') {
+    title.textContent = localPlayer === 'p1' ? 'You Win! 🎉' : 'Player 1 Wins!';
+    title.style.color = 'var(--p1)';
+    sub.textContent = 'Rows completed.';
+  } else {
+    title.textContent = localPlayer === 'p2' ? 'You Win! 🎉' : 'Player 2 Wins!';
+    title.style.color = 'var(--p2)';
+    sub.textContent = 'Columns completed.';
+  }
+  document.getElementById('go-score-p1').textContent = G.scores?.p1 || 0;
+  document.getElementById('go-score-p2').textContent = G.scores?.p2 || 0;
+}
+</script>
+</body>
+</html>
